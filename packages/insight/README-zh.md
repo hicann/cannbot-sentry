@@ -57,6 +57,8 @@ context-insight            # 首次：自动 build + migrate（约 30s-2min）�
 - Python 3 可选（存在则启动 smart-agent 分析后端，缺失静默降级）
 - 别名品牌：`npm install -g cannbot-insight` —— 同一工具以 CANNBot-Insight 品牌名发布（命令 `cannbot-insight` / `cbi`，数据目录 `~/.cannbot-insight/`）；会话数据与 context-insight 完全互通（共享同一格式标识）
 
+同一个会话同时有原生记录和抓取记录时，列表里显示为两行，各自打开各自的记录（链接里带有会话类型）；`ctxi session` / `ctxi export` / `ctxi export-md` 用 `--framework` 指定打开哪一行。
+
 | 标志 | 作用 |
 |------|------|
 | `-a`, `--advanced` | 显示高级 tab（wireRounds/replay） |

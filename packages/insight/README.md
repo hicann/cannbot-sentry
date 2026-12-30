@@ -59,6 +59,8 @@ context-insight            # first run: auto-build + migrate (~30s-2min), then s
 - Python 3 optional (starts the smart-agent analysis backend when present)
 - Alternate brand: `npm install -g cannbot-insight` — the same tool published under the CANNBot-Insight name (commands `cannbot-insight` / `cbi`, data dir `~/.cannbot-insight/`); session data is fully interchangeable with context-insight (shared format identity)
 
+When a session has both a native record and a proxy capture record, the list shows two rows and each opens its own record (the link carries the session type); `ctxi session` / `ctxi export` / `ctxi export-md` take `--framework` to pick the row.
+
 | Flag | Effect |
 |------|--------|
 | `-a`, `--advanced` | Show advanced tabs (wireRounds/replay) |
