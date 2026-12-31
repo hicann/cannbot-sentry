@@ -1,0 +1,13 @@
+#!/bin/sh
+# Copyright (c) 2025-2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# 端到端测试用的假 opencode；说明见同目录的 fake-mate-agent.mjs
+#
+# 这一层只负责以 claude / opencode 的名字被调用；评审逻辑在同目录的 fake-mate-agent.mjs。
+export CONTEXT_INSIGHT_FAKE_MATE_TOOL=opencode
+exec node "$(dirname "$0")/fake-mate-agent.mjs" "$@"
