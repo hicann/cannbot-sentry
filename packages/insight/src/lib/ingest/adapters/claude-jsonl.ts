@@ -15,6 +15,7 @@ import { createLogger } from '@/lib/logger';
 import { readEnvelope, readEnvelopeWithLegacy } from '@/lib/shared/envelope';
 import { classifyUserInjection, staticInjectionBlockPredicateFor, stripTokenBudgetReminders } from './injections/index';
 import { isSkillInjectionText } from './injections/claude-code';
+import { looksLikeRawInteraction } from './raw-interaction';
 import { isRolloutFileName } from './codex-naming';
 import { isDshSessionLogName } from '../dsh-bridge/native';
 import type { SessionFileRef, SessionFileRole, SubagentRef } from './contract';
@@ -87,6 +88,8 @@ export interface XLake {
     ttftMs?: number | null;
     stopReason?: string | null;
     status?: number;
+    /** 上游返回失败时（状态码 ≥ 400 或流里出现 error 事件），cpx 记下的错误信息 */
+    error?: { type?: string | null; message?: string | null; excerpt?: string | null };
     ccVersion?: string | null;
     kind?: string;
     dedup?: { originalChars: number; fingerprint: string };
@@ -448,7 +451,7 @@ export function listSessions(dirPath: string): SessionListItem[] {
       skipLog.warn('skipping unreadable capture in listSessions', { file, error: e instanceof Error ? e.message : String(e) });
       continue;
     }
-    if (lines.length === 0) continue;
+    if (lines.length === 0 || looksLikeRawInteraction(lines[0])) continue;
 
     let firstQuery: string | null = null;
     let modelName: string | null = null;
