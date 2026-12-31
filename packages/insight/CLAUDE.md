@@ -75,6 +75,8 @@ Run 统一工作台（`run/[runId]`）is `"use client"` with 11 tabs（Overview/
 - **评分卡的补评（只重评没评成的维度）与重算确认**: `src/lib/scoring/core/review-dimensions.ts`（`incompleteDimensionsOf`：按 `review.dimensions` 找出没评成的维度）→ `run-mate.ts` 的 `runScorecardWithMate(..., { dimensions })`（补评时未评的维度整块沿用盘上按现行定义评过的卡；没有可补的卡时 `dimensions` 仍是实验用法）；直连模型评审不支持补评。重算（规则层）会清掉评审结果和人工复核，所以 `RunScorecard.tsx` 在卡上有这些时先弹 `src/components/ui/confirm-dialog.tsx`（通用确认对话框：标题 + 说明 + 取消 / 确认）
 - **`ctxi score` 指定会话行与本机 Agent 评审**: `src/cli/commands/score.ts` — `--reviewer llm|mate`（缺省 llm）、`--tool claude|opencode`（mate 时；不指定用本机装了的第一个，claude 优先）、`--framework <名字>`（目标是不带 framework 的 solo 运行 id 时拼成 `solo:<taskId>:<framework>`；目标已带 framework 或是 bundle 时报错）。评分对象的校验排在模型配置检查之前
 - **站内跳转的进行中提示**: `src/components/layout/navigation/` — 一次跳转是一个状态（`navigation-state.ts`，不依赖 React）：点下链接后 `pending`，120 毫秒没到 `waiting`（当前内容变模糊、后退），450 毫秒没到 `stalled`（盖上目标页面的骨架），地址变成目标地址后 `arriving`（新内容滑入）。入口只有四个：站内链接用 `AppLink`（侧栏入口用 `NavItem`，正在打开时图标换成转圈）；用 `router.push` / `router.back` 跳转前先 `beginNavigation(地址)`（回退传 `BACK_TARGET`）；`PageTransition` 挂在根布局，地址一变就收尾；页面的内容区带 `nav-stage` 并打上 `usePageStage()` 给的标记——`AppShell` 的页面用 `PageStage`，其余页面（会话工作台、对比页）自己把标记打在内容区上。新增页面要照这个接入，否则从它离开、进入它都没有提示；给新页面配骨架在 `PageSkeletons.tsx` 里按地址加一份
+- **多成员 run 导出 Markdown**: `src/lib/export/run-markdown-export.ts` — `exportRunToMarkdown`：开头总览（run 名 + 成员会话表），后面每个成员一节（成员文档去掉首行 H1、其余标题降一级、代码块不动，见 `demoteIntoSection`）；`export-md` 路由不带 `member` 且是多成员 run 时走这里，其余情况仍转发给会话级处理器；CLI `ctxi export-md --run <id>`
+
 ### Proxy 扩展：开闭原则（OCP）与文件隔离
 
 proxy（cpx 捕获）是 insight 的扩展来源，不是核心管线的一部分。所有 proxy
