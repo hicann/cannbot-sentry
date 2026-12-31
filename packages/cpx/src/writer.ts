@@ -84,6 +84,13 @@ export function sessionMetaPath(sid: string): string {
   return path.join(dir(), `${captureStem(sid)}.meta.json`);
 }
 
+/** agent 的工作目录：cpx 启动代理时通过 CONTEXT_PROXY_CWD 传入，写进会话 meta 的
+ *  cwd 字段（`cpx list --project` 按它筛选）。没有传时返回 undefined，不写字段。 */
+export function agentCwd(): string | undefined {
+  const v = process.env.CONTEXT_PROXY_CWD?.trim();
+  return v ? path.resolve(v) : undefined;
+}
+
 // Per-run manifest: the proxy appends every sid it emitted a record for.
 // With header-based routing the capture sid is claude's REAL session id
 // (differs from cpx's pinned sid; /resume can add more mid-run), so cpx reads

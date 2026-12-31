@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import { resolveSession, protocolFromPath } from './session-resolver';
 import { requestBodyForCapture } from './request-body-decoder';
 import { createReassembler, reassembleAnthropicJson, reassembleOpenAIJson, reassembleResponsesJson, type ReassembledResponse } from './stream-reassembler';
+import { ERROR_BODY_CAP, responseErrorFromBody } from './response-error';
 import { OrderedDispatcher } from './ordered-dispatch';
 import { ensureProxyDir, sessionFilePath, appendSid } from './writer';
 import { isSafeSid } from './session-resolver';
@@ -302,6 +303,9 @@ async function handleStream(
   }
 
   let dumpedText = '';
+  // 上游回 4xx / 5xx 时响应体不是事件流，重组器读不出东西：把响应体留在
+  // 这里（有上限），读完后再提取错误原因写进记录。
+  let errorBody = '';
   // 客户端感知的响应结束 = 最后一次 res.write（SSE 客户端收到终止事件即
   // 执行工具并发下一请求、不等流关闭——completedAt 含 dump I/O 等尾段
   // 开销，用它当响应结束会与下一轮 receivedAt 倒挂，见 ProxyRecord 注释）
@@ -345,14 +349,18 @@ async function handleStream(
       if (done) break;
       if (value) {
         const chunk = decoder.decode(value, { stream: true });
+        if (upstreamRes.status >= 400 && errorBody.length < ERROR_BODY_CAP) errorBody += chunk;
         captureChunk(chunk);
         if (!clientGone) res.write(value);
         lastByteAt = Date.now();
         if (dumpId && dumpedText.length < DUMP_BODY_CAP) dumpedText += chunk;
       }
     }
-    // flush trailing multibyte bytes
-    captureChunk(decoder.decode());
+    // flush trailing multibyte bytes；尾段 flush 也并入 errorBody，与重组器
+    // 看到的尾段一致（不完整的多字节序列在 flush 时产出替换字符）。
+    const tail = decoder.decode();
+    if (upstreamRes.status >= 400 && errorBody.length < ERROR_BODY_CAP) errorBody += tail;
+    captureChunk(tail);
   } catch (err) {
     if (!clientGone) {
       upstreamFailed = true;
@@ -371,6 +379,7 @@ async function handleStream(
   // writeHead(500) 二次抛 ERR_HTTP_HEADERS_SENT → 进程崩）
   const completedAt = Date.now();
   const reassembled = reassembler.result();
+  if (!reassembled.error && upstreamRes.status >= 400) reassembled.error = responseErrorFromBody(upstreamRes.status, errorBody);
   const ttftMs = reassembled.firstTokenAt != null ? reassembled.firstTokenAt - receivedAt : null;
   // submit 在 res.end() 前：到达序缓冲保证后继记录先于此响应结束前不会
   // 落盘（见 ordered-dispatch.ts）。buildRecord 抛错时提交 null 推进序列，
@@ -462,8 +471,11 @@ async function handleNonStream(
         ? reassembleResponsesJson(json)
         : reassembleOpenAIJson(json);
   } catch {
-    reassembled = { model: null, stop_reason: null, content: [], usage: null };
+    reassembled = { model: null, stop_reason: null, content: [], usage: null, error: null };
   }
+  // 错误体（anthropic / openai / 兼容网关各种写法）在这里提取：上面的重组只认
+  // 正常响应的字段，读不到 error.type / error.message
+  if (!reassembled.error) reassembled.error = responseErrorFromBody(upstreamRes.status, text);
 
   // Persist before sending the response to the client (same race fix as handleStream).
   const completedAt = Date.now();
@@ -520,6 +532,7 @@ function buildRecord(
       stop_reason: reassembled.stop_reason,
       content: reassembled.content,
       usage: reassembled.usage,
+      error: reassembled.error,
     },
     xSessionId,
     parentSessionId,
